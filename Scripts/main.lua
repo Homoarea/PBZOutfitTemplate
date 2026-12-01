@@ -31,24 +31,11 @@ end
 -- ------------------------------------------------
 -- addon of charactor
 
-function TAW()
-    local pc = FindFirstOf("BP_PlayerController_C")
-    ---@type APBZModularCharacter
-    local pawn = pc:K2_GetPawn()
-    local dstComp = pawn:GetComponentByClass(Role:getCompClass())
-    Role:attachGear(pawn.Mesh, dstComp)
-end
-
 ---@param srcComp USkeletalMeshComponent
 ---@param dstComp USkeletalMeshComponent
 function Role:attachGear(srcComp, dstComp)
     local ok, err = xpcall(function()
         assert(valid(srcComp) and valid(dstComp), "attachGear: invalid src/dst")
-
-        ---@type UClass
-        local meshClass = StaticFindObject("/Script/Engine.MeshComponent")
-
-        -- 反序遍历：K2_AttachToComponent 会把 child 从 srcComp 上摘走
         for i = srcComp:GetNumChildrenComponents() - 1, 0, -1 do
             ---@type USceneComponent
             local child = srcComp:GetChildComponent(i)
@@ -60,22 +47,14 @@ function Role:attachGear(srcComp, dstComp)
                 local matched = n and (
                     n:match("^weapon_[lr]$") or n:match("^weapon_[lr]_") or
                     n:match("^pt_.+_back") or n:match("^shuangyue_db_[lr]$"))
-                if matched then
-                    printWrapper("[attachGear] [matched]", socket:ToString(), child:GetFullName())
-                end
 
                 if matched and dstComp:DoesSocketExist(socket) then
-                    if child:IsA(meshClass) then
-                        printWrapper("[attachGear] [success]", socket:ToString(), child:GetFName():ToString())
-                        child:K2_AttachToComponent(dstComp, socket, 0, 0, 1, false)
-                    end
+                    child:K2_AttachToComponent(dstComp, socket, 0, 0, 1, false)
                 end
             end
         end
     end, debug.traceback)
-
     if not ok then errWrapper("[attachGear] " .. tostring(err)) end
-    printWrapper("[attachGear] [finished]")
 end
 
 ---returns the UClass of the SkeletalMeshComponent Asset of InjectComponet
@@ -85,12 +64,6 @@ function Role:getCompClass()
     if valid(res) then return res end
 
     local ok, loaded = pcall(function()
-        -- load PA_Miku
-        ---@diagnostic disable-next-line: missing-fields
-        getRegistryHelpers():GetAsset({
-            PackageName = FName("/Game/Mods/YYBEraMiku/Physics/PA_Miku"),
-            AssetName = FName("PA_Miku")
-        })
         ---@diagnostic disable-next-line: missing-fields
         getRegistryHelpers():GetAsset({
             PackageName = FName(Role.bindPackageName),
@@ -130,21 +103,17 @@ end
 ---@param owner APBZModularCharacter
 ---@return table<number,R<USkeletalMeshComponent>>|nil
 function Role:getInjectedComps(owner)
-    assert(valid(owner), stringWrapper("Role:isAttached - owner is nil"))
+    assert(valid(owner), stringWrapper("Role:getInjectedComps - owner is nil"))
     return owner:K2_GetComponentsByClass(Role:getCompClass())
 end
 
 ---destroy the component of addon role
 ---@param c USkeletalMeshComponent
 function Role:destroy(c)
-    printWrapper("pre destroy")
     ---@type nil|APBZModularCharacter
     local owner = c:GetOwner()
-    printWrapper("after get owner")
     if owner == nil or not owner:IsValid() or owner:IsActorBeingDestroyed() then return end
-    c:DetachFromParent(false, false)
     c:K2_DestroyComponent(c)
-    -- c:K2_DestroyComponent(c)
     printWrapper("destroyed")
 end
 
@@ -156,7 +125,7 @@ local function hookScriptPost(path, Callback)
     local ok = pcall(RegisterHook, path,
         function(...) end,
         function(self, ...) Callback(self, ...) end)
-    if not ok then printWrapper("[fail to register hook] " .. path) end
+    if not ok then errWrapper("[fail to register hook] " .. path) end
 end
 ---@type fun(ac:UPBZAppearanceComponent)
 local function injectRole(ac)
@@ -169,7 +138,7 @@ local function injectRole(ac)
         local comp = Role:attach(owner)
         Role:attachGear(owner.Mesh, comp)
     end, debug.traceback)
-    if not ok then printWrapper(trace) end
+    if not ok then errWrapper(tostring(trace)) end
 end
 ---@type fun(ac:UPBZAppearanceComponent)
 local function clearRoles(ac)
@@ -179,19 +148,16 @@ local function clearRoles(ac)
         if owner == nil or not owner:IsValid() then return end
         local comps = Role:getInjectedComps(owner)
         if not comps or #comps <= 0 then return end
-        printWrapper(#comps, comps)
         for i = 1, #comps do
-            Role:attachGear(comps[i]:get(), owner.Mesh)
             Role:destroy(comps[i]:get())
         end
     end, debug.traceback)
-    if not ok then printWrapper(trace) end
+    if not ok then errWrapper(tostring(trace)) end
 end
 -- after init skin mesh
 hookScriptPost("/Script/ProjectPBZ.PBZAppearanceComponent:InitSkinColor",
     ---@param self R<UPBZAppearanceComponent>
     function(self)
-        printWrapper("[InitSkinColor]", self:get():GetOwner())
         local ac = self:get()
         if not lowerStrEqual(ac.CurrentOutfit:ToString(), Role.lowerOutfitName) then
             clearRoles(ac)
@@ -206,41 +172,29 @@ hookScriptPost("/Script/ProjectPBZ.PBZAppearanceComponent:EquipOutfit",
     ---@param OutfitID R<FName>
     ---@param bIsPreview R<boolean>
     function(self, OutfitID, bIsPreview)
-        printWrapper("[EquipOutfit]",
-            self:get().CurrentOutfit:ToString(),
-            OutfitID:get():ToString()
-        )
         if not lowerStrEqual(OutfitID:get():ToString(), Role.lowerOutfitName) then
             clearRoles(self:get())
             return
         end
         injectRole(self:get())
     end)
-hookScriptPost("/Script/ProjectPBZ.PBZAppearanceComponent:ApplyOutfitVisual",
-    ---@param self R<UPBZAppearanceComponent>
-    ---@param OutfitID R<FName>
-    ---@param bShowHat R<boolean>
-    ---@param SkinColor R<EPBZSkinColor>
-    ---@param bForceApplyMeshes R<boolean>
-    function(self, OutfitID, bShowHat, SkinColor, bForceApplyMeshes)
-        printWrapper("[ApplyOutfitVisual]", OutfitID:get():ToString())
-        if not lowerStrEqual(OutfitID:get():ToString(), Role.lowerOutfitName) then
-            clearRoles(self:get())
-            return
-        end
-    end
-)
-
-
----@param name string
-local function hookWeapon(name)
-    RegisterHook("/Script/ProjectPBZ.PBZWeapon:" .. name,
-        ---@param self R<APBZWeapon>
-        function(self, ...) printWrapper("[pre] [" .. name .. "]") end,
-        ---@param self R<APBZWeapon>
-        function(self, ...) printWrapper("[post] [" .. name .. "]") end)
+--- redirect weapon's attach point
+---@type fun(owner:APBZModularCharacter|nil)
+local function redirectAttachGear(owner)
+    if owner == nil then return end
+    local comps = Role:getInjectedComps(owner)
+    if comps == nil or #comps <= 0 then return end
+    local dstComp = comps[1]:get()
+    Role:attachGear(owner.Mesh, dstComp)
 end
-for _, n in ipairs({
-    "Equip", "Unequip", "Sheathe", "Unsheathe", "HiddenWeapon",
-    "GetWeaponType", "GetSkeletalMesh", "GetOwnerCharacter",
-}) do hookWeapon(n) end
+for _, v in pairs({
+    "SetSlotWeapon",
+    "SetCurrentWeapon",
+    "SetArmed",
+}) do
+    hookScriptPost("/Script/SGameCombatSystem.CharacterWeaponsComponent:" .. v,
+        ---@param self R<UCharacterWeaponsComponent>
+        function(self, ...)
+            redirectAttachGear(self:get():GetOwner())
+        end)
+end
