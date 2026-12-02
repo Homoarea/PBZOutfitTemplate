@@ -2,7 +2,7 @@
 
 local modName = "YYBEraMiku"
 local modOutfitName = "pbz_outfit_yyberamiku"
-Role = {
+local Role = {
     lowerOutfitName = modOutfitName,
     bindAssetName = "BP_Bind_C",
     bindPackageName = "/Game/Mods/" .. modName .. "/BP_Bind",
@@ -33,7 +33,7 @@ end
 
 ---@param srcComp USkeletalMeshComponent
 ---@param dstComp USkeletalMeshComponent
-function Role:attachGear(srcComp, dstComp)
+local function role_attachGear(srcComp, dstComp)
     local ok, err = xpcall(function()
         assert(valid(srcComp) and valid(dstComp), "attachGear: invalid src/dst")
         for i = srcComp:GetNumChildrenComponents() - 1, 0, -1 do
@@ -59,7 +59,7 @@ end
 
 ---returns the UClass of the SkeletalMeshComponent Asset of InjectComponet
 ---@return UObject|nil
-function Role:getCompClass()
+local function role_getCompClass()
     local res = StaticFindObject(Role.bindClassPath)
     if valid(res) then return res end
 
@@ -77,8 +77,8 @@ end
 ---create component attached owner and returns ref of component
 ---@param owner APBZModularCharacter
 ---@return USkeletalMeshComponent
-function Role:attach(owner)
-    local class = Role:getCompClass()
+local function role_attach(owner)
+    local class = role_getCompClass()
     ---@type USkeletalMeshComponent|nil
     local comp = owner:AddComponentByClass(
         class, true, Role.relativeTransform, true)
@@ -93,7 +93,7 @@ function Role:attach(owner)
         assert(comp:GetAnimInstance(), stringWrapper("inject component,anim instance invalid"))
     end, debug.traceback)
     if not ok then
-        Role:destroy(comp)
+        role_destroy(comp)
         error(trace)
     end
     return comp
@@ -102,14 +102,14 @@ end
 ---returns owner's injected components
 ---@param owner APBZModularCharacter
 ---@return table<number,R<USkeletalMeshComponent>>|nil
-function Role:getInjectedComps(owner)
-    assert(valid(owner), stringWrapper("Role:getInjectedComps - owner is nil"))
-    return owner:K2_GetComponentsByClass(Role:getCompClass())
+local function role_getInjectedComps(owner)
+    assert(valid(owner), stringWrapper("role_getInjectedComps - owner is nil"))
+    return owner:K2_GetComponentsByClass(role_getCompClass())
 end
 
 ---destroy the component of addon role
 ---@param c USkeletalMeshComponent
-function Role:destroy(c)
+local function role_destroy(c)
     ---@type nil|APBZModularCharacter
     local owner = c:GetOwner()
     if owner == nil or not owner:IsValid() or owner:IsActorBeingDestroyed() then return end
@@ -133,10 +133,10 @@ local function injectRole(ac)
         ---@type APBZModularCharacter|nil
         local owner = ac:GetOwner()
         if owner == nil or not owner:IsValid() then return end
-        local comps = Role:getInjectedComps(owner)
+        local comps = role_getInjectedComps(owner)
         if comps and #comps > 0 then return end
-        local comp = Role:attach(owner)
-        Role:attachGear(owner.Mesh, comp)
+        local comp = role_attach(owner)
+        role_attachGear(owner.Mesh, comp)
     end, debug.traceback)
     if not ok then errWrapper(tostring(trace)) end
 end
@@ -146,10 +146,10 @@ local function clearRoles(ac)
         ---@type APBZModularCharacter|nil
         local owner = ac:GetOwner()
         if owner == nil or not owner:IsValid() then return end
-        local comps = Role:getInjectedComps(owner)
+        local comps = role_getInjectedComps(owner)
         if not comps or #comps <= 0 then return end
         for i = 1, #comps do
-            Role:destroy(comps[i]:get())
+            role_destroy(comps[i]:get())
         end
     end, debug.traceback)
     if not ok then errWrapper(tostring(trace)) end
@@ -182,10 +182,10 @@ hookScriptPost("/Script/ProjectPBZ.PBZAppearanceComponent:EquipOutfit",
 ---@type fun(owner:APBZModularCharacter|nil)
 local function redirectAttachGear(owner)
     if owner == nil then return end
-    local comps = Role:getInjectedComps(owner)
+    local comps = role_getInjectedComps(owner)
     if comps == nil or #comps <= 0 then return end
     local dstComp = comps[1]:get()
-    Role:attachGear(owner.Mesh, dstComp)
+    role_attachGear(owner.Mesh, dstComp)
 end
 for _, v in pairs({
     "SetSlotWeapon",
