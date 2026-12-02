@@ -1,9 +1,11 @@
 ---@alias R<T> RemoteUnrealParam<T>
 
-local modName = "YYBEraMiku"
-local modOutfitName = "pbz_outfit_yyberamiku"
+local modName = "<please replace this to your outfit mod folder's name>"
+-- If you don't know, please use the code in the comment on line 178,
+-- which will print the OutfitID when you switch to your outfit in the clothing preview interface.
+local lowerModOutfitID = "<replace this to your outfit nanme>"
 local Role = {
-    lowerOutfitName = modOutfitName,
+    lowerOutfitName = lowerModOutfitID,
     bindAssetName = "BP_Bind_C",
     bindPackageName = "/Game/Mods/" .. modName .. "/BP_Bind",
     bindClassPath = "/Game/Mods/" .. modName .. "/BP_Bind.BP_Bind_C",
@@ -48,7 +50,9 @@ local function role_attachGear(srcComp, dstComp)
                     n:match("^weapon_[lr]$") or n:match("^weapon_[lr]_") or
                     n:match("^pt_.+_back") or n:match("^shuangyue_db_[lr]$"))
 
+                -- printWrapper("[attachGear] [matched]", socket:ToString())
                 if matched and dstComp:DoesSocketExist(socket) then
+                    -- printWrapper("[attachGear] [attached]", socket:ToString())
                     child:K2_AttachToComponent(dstComp, socket, 0, 0, 1, false)
                 end
             end
@@ -114,7 +118,6 @@ local function role_destroy(c)
     local owner = c:GetOwner()
     if owner == nil or not owner:IsValid() or owner:IsActorBeingDestroyed() then return end
     c:K2_DestroyComponent(c)
-    printWrapper("destroyed")
 end
 
 -- ------------------------------------------------
@@ -164,6 +167,18 @@ hookScriptPost("/Script/ProjectPBZ.PBZAppearanceComponent:InitSkinColor",
             return
         end
         injectRole(ac)
+    end
+)
+-- before preload preview
+RegisterHook("/Script/ProjectPBZ.PBZAppearanceComponent:PreloadOutfitVisual",
+    ---@param self R<UPBZAppearanceComponent>
+    ---@param OutfitID R<FName>
+    function(self, OutfitID)
+        local ac = self:get()
+        -- printWrapper("[preload]", OutfitID:get():ToString())
+        if not lowerStrEqual(OutfitID:get():ToString(), Role.lowerOutfitName) then
+            clearRoles(ac)
+        end
     end
 )
 -- after changed to appearance outfit
