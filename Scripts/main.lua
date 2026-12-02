@@ -214,3 +214,10 @@ for _, v in pairs({
             redirectAttachGear(self:get():GetOwner())
         end)
 end
+
+hookScriptPost("/Script/SGameCombatSystem.CharacterWeaponsComponent:RefreshWeaponVisibilityForAttachPoint",
+    ---@param self R<UCharacterWeaponsComponent>
+    ---@param AttachPoint R<USceneComponent>
+    function(self, AttachPoint)
+        redirectAttachGear(AttachPoint:get():GetOwner())
+    end)
