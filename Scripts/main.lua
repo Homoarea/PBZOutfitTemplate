@@ -1,7 +1,8 @@
+-- this contains script by https://github.com/Homoarea/PBZOutfitTemplate
 ---@alias R<T> RemoteUnrealParam<T>
 
 local modName = "<please replace this to your outfit mod folder's name>"
--- If you don't know, please use the code in the comment on line 178,
+-- If you don't know, please use the code in the comment on line 179,
 -- which will print the OutfitID when you switch to your outfit in the clothing preview interface.
 local lowerModOutfitID = "<replace this to your outfit nanme>"
 local Role = {
